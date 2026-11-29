@@ -1,0 +1,86 @@
+
+=== NF-UNSW-NB15-v3: 2,365,424 rows, 49 candidate features (53 minus 2 IPs, 2 timestamps)
+1. Attack == 'Benign' exactly when Label == 0: True (0 mismatches) -> drop Attack
+2. missing / infinite / negative values: 
+     infinite DST_TO_SRC_SECOND_BYTES: 122,493
+     infinite SRC_TO_DST_SECOND_BYTES: 59,068
+     missing  SRC_TO_DST_SECOND_BYTES: 63,425
+3. duplicate rows: 226,740 (9.6%); unique rows left 2,138,684
+4. feature patterns with both labels: 0, covering 0 rows (0.00%)
+5. single-column balanced accuracy (0.5 = guessing, 1.0 = perfect), top 8:
+     1.000  IPV4_SRC_ADDR  <- identifier
+     1.000  IPV4_DST_ADDR  <- identifier
+     0.999  MIN_TTL
+     0.999  MAX_TTL
+     0.992  MIN_IP_PKT_LEN
+     0.901  SHORTEST_FLOW_PKT
+     0.836  TCP_WIN_MAX_OUT
+     0.823  TCP_WIN_MAX_IN
+   IPs: src 1.000, dst 1.000; flow start time 0.501
+6. time range 2015-01-22 11:49:36.907000 -> 2015-02-18 12:29:24.927000; rows sharing a start time with another row: 550,228
+   train: 1,419,254 rows, 2015-01-22 11:49 -> 2015-02-18 03:20, attack share 0.0299, benign 1,376,795, 10 classes
+   valid: 473,085 rows, 2015-02-18 03:20 -> 2015-02-18 07:57, attack share 0.0927, benign 429,243, 10 classes
+   test: 473,085 rows, 2015-02-18 07:57 -> 2015-02-18 12:29, attack share 0.0875, benign 431,693, 10 classes
+
+=== NF-BoT-IoT-v3: 16,933,808 rows, 49 candidate features (53 minus 2 IPs, 2 timestamps)
+1. Attack == 'Benign' exactly when Label == 0: True (0 mismatches) -> drop Attack
+2. missing / infinite / negative values: 
+     infinite DST_TO_SRC_SECOND_BYTES: 1,052,105
+     infinite SRC_TO_DST_SECOND_BYTES: 664,755
+     missing  SRC_TO_DST_SECOND_BYTES: 387,350
+3. duplicate rows: 245,050 (1.4%); unique rows left 16,688,758
+4. feature patterns with both labels: 1,268, covering 4,652 rows (0.03%)
+5. single-column balanced accuracy (0.5 = guessing, 1.0 = perfect), top 8:
+     0.596  IPV4_SRC_ADDR  <- identifier
+     0.587  IN_BYTES
+     0.582  IN_PKTS
+     0.580  MIN_TTL
+     0.580  MAX_TTL
+     0.578  DURATION_IN
+     0.577  IPV4_DST_ADDR  <- identifier
+     0.567  NUM_PKTS_256_TO_512_BYTES
+   IPs: src 0.596, dst 0.577; flow start time 0.507
+6. time range 2018-05-15 00:27:11.665000 -> 2018-06-19 04:17:13.932000; rows sharing a start time with another row: 16,656,856
+   train: 10,160,284 rows, 2018-05-15 00:27 -> 2018-06-04 07:05, attack share 0.9951, benign 50,086, 4 classes
+   valid: 3,386,762 rows, 2018-06-04 07:05 -> 2018-06-04 07:38, attack share 0.9998, benign 531, 2 classes
+   test: 3,386,762 rows, 2018-06-04 07:38 -> 2018-06-19 04:17, attack share 0.9996, benign 1,372, 3 classes; classes not in train: ['Theft']
+
+=== NF-CICIDS2018-v3: 20,115,529 rows, 49 candidate features (53 minus 2 IPs, 2 timestamps)
+1. Attack == 'Benign' exactly when Label == 0: True (0 mismatches) -> drop Attack
+2. missing / infinite / negative values: none
+3. duplicate rows: 2,660,318 (13.2%); unique rows left 17,455,211
+4. feature patterns with both labels: 693, covering 62,380 rows (0.31%)
+5. single-column balanced accuracy (0.5 = guessing, 1.0 = perfect), top 8:
+     0.963  IPV4_DST_ADDR  <- identifier
+     0.912  LONGEST_FLOW_PKT
+     0.912  MAX_IP_PKT_LEN
+     0.905  IPV4_SRC_ADDR  <- identifier
+     0.903  SERVER_TCP_FLAGS
+     0.886  L7_PROTO
+     0.885  L4_DST_PORT
+     0.866  IN_BYTES
+   IPs: src 0.905, dst 0.963; flow start time 0.694
+6. time range 2018-02-14 12:28:07.705000 -> 2018-03-02 20:04:25.524000; rows sharing a start time with another row: 6,986,328
+   train: 12,069,317 rows, 2018-02-14 12:28 -> 2018-02-22 20:53, attack share 0.1827, benign 9,864,433, 13 classes
+   valid: 4,023,106 rows, 2018-02-22 20:53 -> 2018-02-28 21:14, attack share 0.0209, benign 3,939,062, 4 classes; classes not in train: ['Infilteration']
+   test: 4,023,106 rows, 2018-02-28 21:14 -> 2018-03-02 20:04, attack share 0.0775, benign 3,711,131, 3 classes; classes not in train: ['Bot', 'Infilteration']
+
+=== NF-ToN-IoT-v3: 27,520,260 rows, 49 candidate features (53 minus 2 IPs, 2 timestamps)
+1. Attack == 'Benign' exactly when Label == 0: True (0 mismatches) -> drop Attack
+2. missing / infinite / negative values: none
+3. duplicate rows: 12,667,328 (46.0%); unique rows left 14,852,932
+4. feature patterns with both labels: 122,940, covering 731,973 rows (2.66%)
+5. single-column balanced accuracy (0.5 = guessing, 1.0 = perfect), top 8:
+     0.895  L4_DST_PORT
+     0.868  OUT_BYTES
+     0.834  IPV4_DST_ADDR  <- identifier
+     0.832  TCP_WIN_MAX_IN
+     0.825  IN_BYTES
+     0.823  TCP_WIN_MAX_OUT
+     0.823  DST_TO_SRC_AVG_THROUGHPUT
+     0.823  NUM_PKTS_UP_TO_128_BYTES
+   IPs: src 0.712, dst 0.834; flow start time 0.694
+6. time range 2019-04-23 14:09:50.618000 -> 2019-04-29 14:45:55.177000; rows sharing a start time with another row: 19,860,121
+   train: 16,512,156 rows, 2019-04-23 14:09 -> 2019-04-25 23:56, attack share 0.2673, benign 12,099,232, 5 classes
+   valid: 5,504,052 rows, 2019-04-25 23:56 -> 2019-04-27 05:04, attack share 0.5993, benign 2,205,414, 4 classes; classes not in train: ['password', 'xss']
+   test: 5,504,052 rows, 2019-04-27 05:04 -> 2019-04-29 14:45, attack share 0.5480, benign 2,487,568, 5 classes; classes not in train: ['Backdoor', 'mitm', 'ransomware', 'xss']

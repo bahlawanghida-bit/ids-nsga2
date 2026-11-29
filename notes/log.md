@@ -271,3 +271,31 @@ Numbers:    NF-UNSW-NB15-v3  2,365,424 rows, attack share 0.0540, SHA-1 OK, CSV 
 Problems:   UQ page gives NF-BoT-IoT-v3 as 16,993,808 flows, but its own attack + benign counts sum to
             16,881,819 + 51,989 = 16,933,808, which matches the file: the page total has a typo
 Next:       health checks on all four Parquet files; fix which columns are dropped before any run
+
+---
+
+## 2026-11-29 · Extension: health checks (step E.2)
+Did:        src/health_checks_netflow.py on all four Parquet files; full output in results/health_checks_netflow.txt.
+            Candidate features = 53 minus 2 IP addresses minus 2 timestamps = 49. Leak test: depth-3 tree on ONE
+            column, fit on 200k random rows, balanced accuracy on another 200k (IPs: majority label per address)
+Numbers:    1. Attack == 'Benign' exactly when Label == 0 in all four (0 mismatches): label leak
+            2. bad values only in SRC_TO_DST_SECOND_BYTES / DST_TO_SRC_SECOND_BYTES (bytes per second, so
+               division by a zero duration): UNSW inf 59,068 / 122,493, NaN 63,425; BoT-IoT inf 664,755 /
+               1,052,105, NaN 387,350; CIC and ToN none
+            3. duplicates on 49 features + label: UNSW 226,740 (9.6%) · ToN 12,667,328 (46.0%) ·
+               BoT 245,050 (1.4%) · CIC 2,660,318 (13.2%)
+            4. conflicting patterns (same 49 features, both labels), rows covered: UNSW 0 · ToN 731,973 (2.66%) ·
+               BoT 4,652 (0.03%) · CIC 62,380 (0.31%)
+            5. single-column balanced accuracy: IP addresses up to 1.000 (UNSW), 0.963 (CIC dst), 0.834 (ToN dst),
+               0.596 (BoT src); UNSW MIN_TTL / MAX_TTL 0.999 (testbed artifact, as sttl in the original data);
+               flow start time 0.501 UNSW, 0.507 BoT, 0.694 CIC, 0.694 ToN
+            6. plain 60/20/20 split on flow start time:
+               UNSW  train 3.0% attack, valid 9.3%, test 8.8%; all 10 classes in every part
+               ToN   valid has password, xss not in train; test has Backdoor, mitm, ransomware, xss not in train
+               BoT   valid spans 33 minutes with 531 benign rows; test 1,372 benign; Theft only in test
+               CIC   valid attack share 2.1% (4 classes); test has Bot, Infilteration not in train
+Problems:   the pre-registered plain time split puts whole attack types only in validation/test (ToN, CIC,
+            BoT), and leaves BoT-IoT validation with 531 benign flows: too few for a 95% bound at 1%
+            (0 false alarms -> upper bound ~0.56%; 2 false alarms -> ~1.2%). No model has been trained yet,
+            so the split can still be amended without looking at any result
+Next:       decide: split amendment, inf/NaN handling, duplicates, TTL; then the prepare step
