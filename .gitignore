@@ -6,3 +6,7 @@ results/tiny/
 __pycache__/
 ~$*
 papers/
+results/sensitivity/
+results/sensitivity_tiny/
+results/sens_worker*.log
+results/sensitivity_battery/
