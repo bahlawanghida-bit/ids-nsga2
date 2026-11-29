@@ -266,6 +266,8 @@ Did (E.1):  src/convert_netflow.py streams each CSV out of its zip into data/raw
 Numbers:    NF-UNSW-NB15-v3  2,365,424 rows, attack share 0.0540, SHA-1 OK, CSV 577 MB, zip 111 MB, parquet 112 MB
             NF-ToN-IoT-v3   27,520,260 rows, attack share 0.3898, SHA-1 OK, CSV 5,303 MB, zip 417 MB, parquet 472 MB
             NF-BoT-IoT-v3   16,933,808 rows, attack share 0.9969, SHA-1 OK, CSV 3,818 MB, zip 73 MB, parquet 74 MB
+            NF-CICIDS2018-v3 20,115,529 rows, attack share 0.1293, SHA-1 OK, CSV 4,223 MB, zip 780 MB, parquet 841 MB
+            all four row counts match the UQ page (BoT-IoT: see Problems)
 Problems:   UQ page gives NF-BoT-IoT-v3 as 16,993,808 flows, but its own attack + benign counts sum to
             16,881,819 + 51,989 = 16,933,808, which matches the file: the page total has a typo
-Next:       convert NF-CICIDS2018-v3 when its download finishes; health checks; fix dropped columns
+Next:       health checks on all four Parquet files; fix which columns are dropped before any run
