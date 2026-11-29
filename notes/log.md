@@ -298,4 +298,11 @@ Problems:   the pre-registered plain time split puts whole attack types only in 
             BoT), and leaves BoT-IoT validation with 531 benign flows: too few for a 95% bound at 1%
             (0 false alarms -> upper bound ~0.56%; 2 false alarms -> ~1.2%). No model has been trained yet,
             so the split can still be amended without looking at any result
-Next:       decide: split amendment, inf/NaN handling, duplicates, TTL; then the prepare step
+Decisions:  AMENDMENT to the pre-registered split (made after the health checks, before any model was trained
+            or any result seen): per-class time split. Within each class (benign and each attack type, from the
+            Attack column), rows are ordered by FLOW_START_MILLISECONDS and cut 60 / 20 / 20 into train /
+            validation / test. Reason: the plain time split put whole attack types only in validation or test
+            (ToN 5 types, CIC 2, BoT 1) and left BoT-IoT validation with 531 benign flows. Benign traffic is still
+            split by time, so the FPR constraint still sees temporal drift; expected BoT-IoT benign rows ~10,400
+            in validation and in test. Limitation to report: attacks are not a fully 'future' test
+Next:       decide: inf/NaN handling, duplicates, TTL; then the prepare step
