@@ -42,3 +42,4 @@ tqdm==4.70.1
 typing_extensions==4.16.0
 tzdata==2026.6
 wrapt==2.6.0.dev1
+pyarrow==26.0.1

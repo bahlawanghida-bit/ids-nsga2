@@ -1,5 +1,10 @@
 # Joint feature and hyperparameter optimization with NSGA-II for lightweight intrusion detection
 
+> **Branch `multi-dataset`: extension in progress.** The submitted study is on `master`. This branch continues it
+> on four NetFlow v3 datasets (UNSW-NB15, ToN-IoT, BoT-IoT, CIC-IDS2018) with the same methods, budget and seeds.
+> Design decisions are pre-registered in `notes/log.md` (entry 2026-11-29). Data goes in `data/raw/netflow_v3/`;
+> `src/convert_netflow.py` turns the UQ zips into Parquet.
+
 Course project (Emerging Topics in AI, Option 2, topic #12 Green AI Optimization). A decision-tree intrusion
 detector on UNSW-NB15 is optimized for three objectives at once (1 − F1, number of features, inference time per
 connection) under a false-alarm constraint (FPR ≤ 1% on validation). Four methods get the same budget of 5,000

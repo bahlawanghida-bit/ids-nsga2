@@ -160,3 +160,142 @@ Numbers:    number check: 81 of 81 match after fixes (6 Table 3 cells were round
 Problems:   the PDF export printed equations as raw LaTeX -> rendered them as images (figures/equations/)
 Next:       verify Section 2 against the papers; complete two references; write the AI-use statement;
             trim to the course's page limit; presentation slides; final PDF export
+
+---
+
+## 2026-11-26 · Post hoc: GA design questions and parameter sensitivity (written BEFORE these results)
+Why:        Dr. May will ask about encoding, fitness, selection, crossover, insertion, mutation, stopping,
+            sensitivity, and best/average-per-generation graphs. Answers: notes/ga_design_answers.md.
+Found:      the runs used pymoo's MixedVariableMating, whose parent selection is RandomSelection (not NSGA-II's
+            binary tournament); crossover = uniform (bits, criterion) + SBX eta 15 (integers), prob 0.9;
+            mutation = bit-flip 1/42 per bit, PM eta 20 (integers), random reset 0.5 (criterion);
+            survival = (mu+lambda) rank + crowding. Same operators for A, B step 1, C and GA -> comparison stays fair.
+            Slide 17 said "Tournament selection" -> corrected; slide 13/17 notes updated. Main results unchanged.
+Design:     src/sensitivity.py, validation only, test set not loaded. Seeds 1-3. One parameter at a time from C's
+            main setting: tournament selection; p_bit 0.001 / 0.1 / 0.3; p_cx 0.5 / 1.0; no elitism (full
+            replacement); pop 20 x 250 and 100 x 50 (same 5,000 evals); 50 and 200 generations.
+            Single-objective GA with p_bit 0.001 / 1/42 / 0.1 / 0.3, duplicate elimination off (so only mutation
+            keeps diversity) for the local-optimum demonstration.
+            Measures: final HV of the population's feasible front with the MAIN STUDY's normalization (C_base is
+            comparable to 1.123), plus archive HV, best/average F1, distinct chromosomes. No significance tests
+            (3 seeds); exploratory only. The main conclusions are not revised by these runs.
+            Analysis: src/sensitivity_analysis.py -> results/sensitivity_*.csv, results/sensitivity.json,
+            figures/sens_*.png
+Problems:   (2026-11-26 ~7:05) seed-1 runs (12 finished + 4 running) ran on battery; the laptop was plugged in
+            at ~7:05, so later runs measure inference time on AC power. 4 extra workers were started at 7:02
+            and stopped within ~3 min (no run finished; their 4 claims deleted and rerun by the 4 original workers).
+            Check added BEFORE seeing the full results: a 2-objective hypervolume (error, features; no time) per
+            run. If 3-objective and 2-objective HV rank the settings the same, the power change did not matter.
+Decision:   (7:35) rerun on AC power every run that started on battery or during the 7:02-7:05 overlap:
+            all 16 seed-1 runs + C_base/C_gen200/C_tournament seed 2 (19 runs). Old files kept, not deleted, in
+            results/sensitivity_battery/ and not used in the analysis. Reruns start after the current 4 workers
+            finish, again 4 at a time.
+Results:    (8:44) 48 of 48 runs, all started on AC power after 7:06, every run used its full budget.
+            src/sensitivity_analysis.py -> results/sensitivity_table.csv, sensitivity_ga.csv, sensitivity.json,
+            figures/sens_perf_C.png, sens_perf_GA.png, sens_mutation_GA.png, sens_oat_C.png
+            Method C, final HV of the population's feasible front (main-study normalization), mean +- std, 3 seeds:
+              main setting 1.106 +- 0.017 (main study, 10 seeds: 1.123)
+              tournament selection 1.101 +- 0.021 (-0.005) · crossover p 0.5 1.099 +- 0.017 (-0.008) · p 1.0 1.116 +- 0.033 (+0.009)
+              p_bit 0.001 1.145 +- 0.013 (+0.039) · p_bit 0.1 0.935 +- 0.024 (-0.172) · p_bit 0.3 0.649 +- 0.023 (-0.457)
+              no elitism (full replacement) 0.188 +- 0.069 (-0.919)
+              pop 20 x 250 1.034 +- 0.047 (-0.073) · pop 100 x 50 1.080 +- 0.004 (-0.026)
+              50 generations 1.053 +- 0.011 (-0.053) · 200 generations 1.162 +- 0.007 (+0.055)
+            power check: 3-objective and time-free (error, features) HV rank the 12 settings alike, Spearman rho 0.97
+            C main setting per generation: best feasible F1 0.76 -> 0.80; population average F1 0.71 -> 0.52 while
+              average features per detector 21 -> 5.6 (the population spreads toward small detectors)
+            stopping rule check: |HV_t - HV_t-1| < 0.01 for 10 generations would stop at gen 55 / 45 / 50;
+              < 0.005 at 76 / 87 / 50; < 0.001 never within 100
+            single-objective GA (weighted fitness, lower = better; duplicate elimination off), final best mean +- std:
+              p_bit 0.001 0.0934 +- 0.0054, population collapses to 1 chromosome at gen 30 / 50 / 36
+              p_bit 1/42  0.0879 +- 0.0020, collapses at gen 73 / 74 / 47; best of any run 0.0866 (1/42, seed 1)
+              p_bit 0.1   0.0944 +- 0.0046, never collapses (45 of 50 distinct at the end)
+              p_bit 0.3   0.1499 +- 0.0028, 50 of 50 distinct, behaves like random search
+              per seed, 0.001 vs 1/42: worse on seeds 1 and 3 (0.0946 vs 0.0866, 0.0981 vs 0.0869), better on seed 2
+              (0.0875 vs 0.0901)
+Reading:    exploratory (3 seeds, no tests). Random vs tournament selection and crossover probability make no
+            visible difference; elitism is essential; mutation is the most sensitive parameter: high rates hurt badly.
+            For C, p_bit 0.001 was slightly better than the 1/42 default (bit mutation matters less when 4 setting
+            genes also mutate and duplicates are eliminated). In the GA, too little mutation converges early and
+            on average ends worse; too much never converges. The main study's conclusions are unchanged: all methods
+            used the same operators.
+Report:     (2026-11-26) Claude Docs report updated: Section 5.4 settings table gained parent selection, crossover,
+            mutation, survival and stopping rows; new Section 6.5 "GA parameter sensitivity (post hoc)" with Table 4
+            and Figures 5 (figures/sens_mutation_GA.png) and 6 (figures/sens_perf_C.png); Section 6 intro and the
+            Limitations "Post hoc analysis" bullet point to it. Abstract and conclusion unchanged.
+Deck:       Presentation_25min: slide 20 GA design choices, slide 35 GA tuning results, backup slides 39-41;
+            speaker notes trimmed to ~2,660 spoken words (~21-22 min with pauses).
+Deck:       (later) sensitivity moved from backup into the talk, simplified: slide 35 "Which GA settings matter?"
+            (7-bar chart), 36 "Mutation: too little, too much, just right", 37 "Best vs average, and when to stop";
+            old backup slides 39-41 removed. 40 slides; ~2,750 spoken words (~19.6-21.1 min + pauses).
+
+---
+
+## 2026-11-29 · Extension: multi-dataset study (branch multi-dataset)
+Did:        created branch multi-dataset in its own folder, ids-nsga2-multidataset/ (a git worktree); the folder
+            ids-nsga2/ stays on master with the submitted study unchanged; found the four UQ NetFlow v3 datasets
+            (53 shared features, CSV, licence "Permitted Re-Use with Commercial Use Restriction", cite Luay et al.
+            2025, arXiv:2503.04404); downloading to data/raw/netflow_v3/
+Numbers:    flows (UQ page): NF-UNSW-NB15-v3 2,365,424 (5.4% attack) · NF-ToN-IoT-v3 27,520,260 (39.0%) ·
+              NF-BoT-IoT-v3 16,993,808 (99.7%, 51,989 benign) · NF-CICIDS2018-v3 20,115,529 (12.9%)
+            NF-UNSW-NB15-v3.zip 110,825,147 bytes
+Decisions:  design: per-dataset scoring with a worst-case F1 objective ("robust"), compared with per-dataset
+              "specialist" and "pooled" runs, plus leave-one-dataset-out transfer tests
+            other IoT datasets (CICIoT2023, Edge-IIoTset, IoT-23) left out: no NetFlow v3 version (future work)
+            FPR goal is <= 1% on the TEST set, not only validation. Reason: in the submitted study the
+              validation -> test FPR ratio was 2.1-3.3x for every method, including the unoptimized all-features
+              tree (9.3% -> 24.6%), so the gap was distribution shift, not optimizer overfitting
+            split each dataset by time (flow start timestamp): oldest 60% train, next 20% validation, newest 20% test,
+              so validation already contains temporal drift during the search
+            FPR constraint: 95% upper confidence bound of validation FPR <= 1% on every dataset (not a hand-picked
+              lower limit, which could only be justified by looking at the test set)
+            success criterion: number of seeds with test FPR <= 1% on each dataset (submitted study: C knee 2/10);
+              leave-one-dataset-out FPR is reported separately and not part of this criterion
+            framing: this is a continuation of the submitted study, not a new one: same methods (A, B, C, GA),
+              same budget (5,000 evaluations), same seeds (1-10), same tree genes; only the data and the
+              choices the new data forces are new
+            tree genes: keep the same four (max_depth 2-30, min_samples_leaf 1-50, criterion, normal_weight 1-50)
+            normal_weight: balanced-then-multiply. Class weights are first set so normal and attack rows carry
+              equal total weight within each dataset's training sample, then the normal side is multiplied by
+              the gene w (1-50): weight_normal = w * n_attack / n_normal, weight_attack = 1. Reason: a raw weight
+              means different things on datasets with 5% vs 99.7% attacks, so no shared value could exist and
+              it could not be applied to an unseen dataset. On the original UNSW-NB15 sample (attack share
+              0.4876) this equals the earlier raw definition times 0.95
+Did (E.1):  src/convert_netflow.py streams each CSV out of its zip into data/raw/netflow_v3/<name>.parquet (zstd),
+            checks the SHA-1 against the dataset's manifest-sha1.txt; zips kept as the original copies; pyarrow 26.0.1
+            added to requirements.txt. Each file: 55 columns = 53 features + Label (0/1) + Attack (class name)
+Numbers:    NF-UNSW-NB15-v3  2,365,424 rows, attack share 0.0540, SHA-1 OK, CSV 577 MB, zip 111 MB, parquet 112 MB
+            NF-ToN-IoT-v3   27,520,260 rows, attack share 0.3898, SHA-1 OK, CSV 5,303 MB, zip 417 MB, parquet 472 MB
+            NF-BoT-IoT-v3   16,933,808 rows, attack share 0.9969, SHA-1 OK, CSV 3,818 MB, zip 73 MB, parquet 74 MB
+            NF-CICIDS2018-v3 20,115,529 rows, attack share 0.1293, SHA-1 OK, CSV 4,223 MB, zip 780 MB, parquet 841 MB
+            all four row counts match the UQ page (BoT-IoT: see Problems)
+Problems:   UQ page gives NF-BoT-IoT-v3 as 16,993,808 flows, but its own attack + benign counts sum to
+            16,881,819 + 51,989 = 16,933,808, which matches the file: the page total has a typo
+Next:       health checks on all four Parquet files; fix which columns are dropped before any run
+
+---
+
+## 2026-11-29 · Extension: health checks (step E.2)
+Did:        src/health_checks_netflow.py on all four Parquet files; full output in results/health_checks_netflow.txt.
+            Candidate features = 53 minus 2 IP addresses minus 2 timestamps = 49. Leak test: depth-3 tree on ONE
+            column, fit on 200k random rows, balanced accuracy on another 200k (IPs: majority label per address)
+Numbers:    1. Attack == 'Benign' exactly when Label == 0 in all four (0 mismatches): label leak
+            2. bad values only in SRC_TO_DST_SECOND_BYTES / DST_TO_SRC_SECOND_BYTES (bytes per second, so
+               division by a zero duration): UNSW inf 59,068 / 122,493, NaN 63,425; BoT-IoT inf 664,755 /
+               1,052,105, NaN 387,350; CIC and ToN none
+            3. duplicates on 49 features + label: UNSW 226,740 (9.6%) · ToN 12,667,328 (46.0%) ·
+               BoT 245,050 (1.4%) · CIC 2,660,318 (13.2%)
+            4. conflicting patterns (same 49 features, both labels), rows covered: UNSW 0 · ToN 731,973 (2.66%) ·
+               BoT 4,652 (0.03%) · CIC 62,380 (0.31%)
+            5. single-column balanced accuracy: IP addresses up to 1.000 (UNSW), 0.963 (CIC dst), 0.834 (ToN dst),
+               0.596 (BoT src); UNSW MIN_TTL / MAX_TTL 0.999 (testbed artifact, as sttl in the original data);
+               flow start time 0.501 UNSW, 0.507 BoT, 0.694 CIC, 0.694 ToN
+            6. plain 60/20/20 split on flow start time:
+               UNSW  train 3.0% attack, valid 9.3%, test 8.8%; all 10 classes in every part
+               ToN   valid has password, xss not in train; test has Backdoor, mitm, ransomware, xss not in train
+               BoT   valid spans 33 minutes with 531 benign rows; test 1,372 benign; Theft only in test
+               CIC   valid attack share 2.1% (4 classes); test has Bot, Infilteration not in train
+Problems:   the pre-registered plain time split puts whole attack types only in validation/test (ToN, CIC,
+            BoT), and leaves BoT-IoT validation with 531 benign flows: too few for a 95% bound at 1%
+            (0 false alarms -> upper bound ~0.56%; 2 false alarms -> ~1.2%). No model has been trained yet,
+            so the split can still be amended without looking at any result
+Next:       decide: split amendment, inf/NaN handling, duplicates, TTL; then the prepare step
