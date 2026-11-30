@@ -366,3 +366,22 @@ Numbers:    regression: src/sanity_checks.py on the original prepared.pkl unchan
             one 4-dataset evaluation: 1.38 s with 47 features, 0.45 s with 8 -> roughly 40-115 min per run of
               5,000 evaluations; tiny robust C run (pop 10, 3 gen): 5 constraints per solution, 5 feasible
 Next:       choose which runs to do (compute budget), then the experiment runner
+
+---
+
+## 2026-11-30 · Extension: run plan and runner (step E.5)
+Decisions:  run plan (chosen for the compute budget, before any main run):
+              robust          all four datasets                       A, B, C, GA x seeds 1-10   (main comparison)
+              specialist-<ds> one dataset alone (4 settings)          C x seeds 1-10
+              pooled          the four samples merged, one tree       C x seeds 1-10
+              lodo-<ds>       three datasets, <ds> held out (4)       C x seeds 1-10
+            -> 40 + 90 = 130 runs, each 5,000 evaluations (B: 80 generations + 1,000 Optuna trials, as before)
+            extension rules on every NSGA-II/Optuna run: balanced normal_weight, 95% bound FPR <= 1% per dataset;
+              A and GA keep the default tree and no FPR limit, as in the submitted study
+            pooled = fit samples and validation samples concatenated (80,000 / 200,000 rows), one FPR constraint on
+              the merged validation sample
+            same machine and 4 runs in parallel, as in the submitted study (time is an objective)
+Did:        src/experiments_netflow.py; results go to results/netflow/<setting>/<method>_seed<seed>.pkl
+Numbers:    tiny dry run (pop 10, 3 generations, seed 1, results/netflow_tiny/): all 13 setting/method runs finished,
+              each with 30 evaluations and a non-empty front; 2.3 min in total
+Next:       fix the analysis rules BEFORE any main result exists, then start the runs
