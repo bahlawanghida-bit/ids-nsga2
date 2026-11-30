@@ -345,3 +345,24 @@ Problems:   CIC-IDS2018: every train/validation row of DoS_attacks-SlowHTTPTest 
             detection is unaffected. Brute_Force_-XSS keeps 1 train row. BoT-IoT validation keeps 7,837 benign rows
             (2,600 were duplicates of train rows): enough for the 95% bound (e.g. 0.7% measured -> ~0.9% bound)
 Next:       adapt scoring/problem to several datasets (worst-case F1, FPR bound per dataset); time one evaluation
+
+---
+
+## 2026-11-30 · Extension: multi-dataset problem (step E.4)
+Did:        scoring.py: score() also returns the counts behind the FPR (fp, neg); fpr_upper() = one-sided 95%
+            Clopper-Pearson upper bound; load_netflow(). problem.py: IDSProblem, B (sequential) and the GA take one
+            dataset (submitted study) or a list of datasets (extension): one tree per dataset, objectives worst-case
+            1 - F1, number of features, MEAN time per connection over the datasets; one FPR constraint per dataset.
+            Options weighting="balanced" and bound=True switch on the extension's rules; the defaults reproduce the
+            submitted study. src/sanity_checks_netflow.py (output in results/sanity_checks_netflow.txt)
+Decisions:  time objective = mean over datasets (time is a deployment cost; per-dataset differences are mostly
+            timing noise), F1 objective = worst case (pre-registered)
+Numbers:    regression: src/sanity_checks.py on the original prepared.pkl unchanged (all-features F1 0.896857 =
+              baseline; tiny C lowest FPR 0.0078, as on Day 4)
+            balanced weighting, normal row weight at w = 1: UNSW 0.0558 · ToN 0.6238 · BoT 3.0000 · CIC 0.1114
+              (total normal weight = total attack weight in every fit sample)
+            all 47 features, depth 12, min_leaf 5, gini, w = 3: F1 UNSW 0.9918 · ToN 0.8560 · BoT 0.9231 · CIC 0.9617;
+              FPR 0.0008 / 0.1000 / 0.2757 / 0.0047, 95% bound 0.0010 / 0.1036 / 0.2842 / 0.0052
+            one 4-dataset evaluation: 1.38 s with 47 features, 0.45 s with 8 -> roughly 40-115 min per run of
+              5,000 evaluations; tiny robust C run (pop 10, 3 gen): 5 constraints per solution, 5 feasible
+Next:       choose which runs to do (compute budget), then the experiment runner
