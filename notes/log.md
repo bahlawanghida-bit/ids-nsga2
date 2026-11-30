@@ -416,4 +416,12 @@ RQ4:           transfer: the lodo-<ds> C knee, refit on <ds>'s refit sample, tes
 Did:        2026-11-30 12:46 started the 130 runs: 4 workers (src/run_netflow_worker.ps1 1..4) in the app's
             Terminal panel, logs in results/netflow/worker<n>.log; first claims robust A, B, C, GA seed 1
             restart after a crash: delete results/netflow/**/*.claim, then start the 4 workers again
-Next:       when all 130 runs exist: analysis (robust hypervolume, RQ1), then the one-time test evaluation
+Did:        (while the runs go) src/analysis_netflow.py and src/final_eval_netflow.py, written from the fixed rules;
+            both dry-run on results/netflow_tiny (final_eval --dry: validation parts stand in for the test parts,
+            200,000-row subsample each); both ran end to end. These dry runs and the check below ran as a 5th
+            process next to the 4 workers for a few minutes (slightly noisier timing in the runs going then)
+Problems:   dry run, BoT-IoT: the tiny robust C knee had validation FPR 0.04% (bound 0.10%) during the search,
+            but after the pre-registered refit (200,000 rows) it had 27.3% FPR on the BoT validation sample
+            (refit on 20,000 rows with the search's sampling rule: 0.10%). The 95% bound is a property of the
+            tree that was validated; a refit is a different tree. Checked on validation data only, no test data
+Next:       decide the refit rule (amendment or not) before any main result; then wait for the 130 runs
