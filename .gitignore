@@ -10,3 +10,7 @@ results/sensitivity/
 results/sensitivity_tiny/
 results/sens_worker*.log
 results/sensitivity_battery/
+results/netflow_tiny/
+results/netflow/**/*.pkl
+results/netflow/**/*.claim
+results/netflow/worker*.log

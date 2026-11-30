@@ -3,6 +3,7 @@ from pathlib import Path
 import pickle
 import time
 import numpy as np
+from scipy.stats import beta
 from sklearn.tree import DecisionTreeClassifier
 from sklearn.metrics import confusion_matrix, f1_score
 
@@ -36,4 +37,21 @@ def score(cols, settings, X_a, y_a, X_b, y_b, repeats=3):
             "precision": tp / (tp + fp) if tp + fp else 0.0,
             "recall": tp / (tp + fn),
             "fpr": fp / (fp + tn),
+            "fp": int(fp), "neg": int(fp + tn),     # counts behind the FPR, for its confidence bound
             "ms": best * 1000 / len(y_b)}          # per connection
+
+
+def fpr_upper(fp, neg, conf=0.95):
+    """One-sided Clopper-Pearson upper bound on the true FPR, from fp false alarms among neg normal flows.
+    Exact (never too optimistic); with neg large it approaches the measured fp / neg."""
+    return 1.0 if fp >= neg else float(beta.ppf(conf, fp + 1, neg - fp))
+
+
+def load_netflow():
+    """data/prepared_netflow.pkl (extension) with X arrays as float32, like load_prepared()."""
+    with open(ROOT / "data" / "prepared_netflow.pkl", "rb") as f:
+        d = pickle.load(f)
+    for ds in d["datasets"].values():
+        for k in ("X_fit", "X_val"):
+            ds[k] = np.ascontiguousarray(ds[k], dtype=np.float32)
+    return d

@@ -298,4 +298,141 @@ Problems:   the pre-registered plain time split puts whole attack types only in 
             BoT), and leaves BoT-IoT validation with 531 benign flows: too few for a 95% bound at 1%
             (0 false alarms -> upper bound ~0.56%; 2 false alarms -> ~1.2%). No model has been trained yet,
             so the split can still be amended without looking at any result
-Next:       decide: split amendment, inf/NaN handling, duplicates, TTL; then the prepare step
+Decisions:  AMENDMENT to the pre-registered split (made after the health checks, before any model was trained
+            or any result seen): per-class time split. Within each class (benign and each attack type, from the
+            Attack column), rows are ordered by FLOW_START_MILLISECONDS and cut 60 / 20 / 20 into train /
+            validation / test. Reason: the plain time split put whole attack types only in validation or test
+            (ToN 5 types, CIC 2, BoT 1) and left BoT-IoT validation with 531 benign flows. Benign traffic is still
+            split by time, so the FPR constraint still sees temporal drift; expected BoT-IoT benign rows ~10,400
+            in validation and in test. Limitation to report: attacks are not a fully 'future' test
+Next:       decide: inf/NaN handling, duplicates, TTL; then the prepare step
+
+---
+
+## 2026-11-30 · Extension: data decisions and prepare step (step E.3)
+Decisions:  (all made before any model was trained)
+            bad values: inf / NaN in SRC_TO_DST_SECOND_BYTES and DST_TO_SRC_SECOND_BYTES -> -1 (zero-duration
+              marker; -1 never occurs naturally, so a tree can still split on it)
+            duplicates: removed from train + validation on 47 features + label, keeping the earliest (train before
+              validation, then by start time), so no validation row repeats a train row; test untouched
+              (same rule as Day 2 Decision 1)
+            drop MIN_TTL and MAX_TTL (UNSW single-column balanced accuracy 0.999: testbed artifact)
+            -> 47 feature genes: 53 minus 2 IPs, 2 timestamps, 2 TTL
+            no scaling: features stay in raw units, because the pooled method trains one tree on all datasets and
+              a per-dataset scaler would give the same raw value different meanings; trees do not need scaling
+            samples per dataset (seed 0): fit 20,000 rows from train, validation 50,000 rows from validation,
+              stratified on the label with at least 5,000 / 20,000 benign rows (or all there are)
+            test rows are not stored in the prepared file: data/splits_netflow/<name>.npy marks every row
+              (0 train, 1 validation, 2 test, -1 removed duplicate) and only final_eval reads test rows
+Did:        src/prepare_netflow.py -> data/prepared_netflow.pkl (110 MB) and data/splits_netflow/<name>.npy;
+            full output in results/prepare_netflow.txt
+Numbers:    duplicates removed from train + validation: UNSW 161,495 (8.5%) · ToN 9,367,302 (42.5%) ·
+              BoT 208,579 (1.5%) · CIC 2,075,392 (12.9%)
+            rows (attack share, benign) after cleaning:
+              UNSW train 1,317,657 (0.0529, 1,248,008) · valid 413,182 (0.0545, 390,680) · test 473,090 (0.0540)
+              ToN  train 10,567,225 (0.3841, 6,507,905) · valid 2,081,676 (0.7087, 606,302) · test 5,504,057 (0.3898)
+              BoT  train 9,993,440 (0.9971, 28,972) · valid 3,345,026 (0.9977, 7,837) · test 3,386,763 (0.9969, 10,398)
+              CIC  train 10,641,141 (0.1002, 9,574,618) · valid 3,375,886 (0.1032, 3,027,619) · test 4,023,110 (0.1293)
+            samples (rows, benign, attack share): fit UNSW 20,000 / 18,943 / 0.0529 · ToN 20,000 / 12,317 / 0.3841 ·
+              BoT 20,000 / 5,000 / 0.7500 · CIC 20,000 / 17,995 / 0.1003
+              val UNSW 50,000 / 47,277 / 0.0545 · ToN 50,000 / 20,000 / 0.6000 · BoT 50,000 / 7,837 / 0.8433 ·
+              CIC 50,000 / 44,842 / 0.1032
+            the benign minimum changed the class mix of BoT (fit and val) and ToN (val: natural benign share 29%
+              after dedup, raised to 40%); UNSW and CIC samples keep their natural mix
+Problems:   CIC-IDS2018: every train/validation row of DoS_attacks-SlowHTTPTest (84,440) and every validation row
+            of FTP-BruteForce was removed as a duplicate: the two classes produce identical flows (a known CIC-2018
+            labelling issue), so the pattern stays in train under the other name; same binary label, so binary
+            detection is unaffected. Brute_Force_-XSS keeps 1 train row. BoT-IoT validation keeps 7,837 benign rows
+            (2,600 were duplicates of train rows): enough for the 95% bound (e.g. 0.7% measured -> ~0.9% bound)
+Next:       adapt scoring/problem to several datasets (worst-case F1, FPR bound per dataset); time one evaluation
+
+---
+
+## 2026-11-30 · Extension: multi-dataset problem (step E.4)
+Did:        scoring.py: score() also returns the counts behind the FPR (fp, neg); fpr_upper() = one-sided 95%
+            Clopper-Pearson upper bound; load_netflow(). problem.py: IDSProblem, B (sequential) and the GA take one
+            dataset (submitted study) or a list of datasets (extension): one tree per dataset, objectives worst-case
+            1 - F1, number of features, MEAN time per connection over the datasets; one FPR constraint per dataset.
+            Options weighting="balanced" and bound=True switch on the extension's rules; the defaults reproduce the
+            submitted study. src/sanity_checks_netflow.py (output in results/sanity_checks_netflow.txt)
+Decisions:  time objective = mean over datasets (time is a deployment cost; per-dataset differences are mostly
+            timing noise), F1 objective = worst case (pre-registered)
+Numbers:    regression: src/sanity_checks.py on the original prepared.pkl unchanged (all-features F1 0.896857 =
+              baseline; tiny C lowest FPR 0.0078, as on Day 4)
+            balanced weighting, normal row weight at w = 1: UNSW 0.0558 · ToN 0.6238 · BoT 3.0000 · CIC 0.1114
+              (total normal weight = total attack weight in every fit sample)
+            all 47 features, depth 12, min_leaf 5, gini, w = 3: F1 UNSW 0.9918 · ToN 0.8560 · BoT 0.9231 · CIC 0.9617;
+              FPR 0.0008 / 0.1000 / 0.2757 / 0.0047, 95% bound 0.0010 / 0.1036 / 0.2842 / 0.0052
+            one 4-dataset evaluation: 1.38 s with 47 features, 0.45 s with 8 -> roughly 40-115 min per run of
+              5,000 evaluations; tiny robust C run (pop 10, 3 gen): 5 constraints per solution, 5 feasible
+Next:       choose which runs to do (compute budget), then the experiment runner
+
+---
+
+## 2026-11-30 · Extension: run plan and runner (step E.5)
+Decisions:  run plan (chosen for the compute budget, before any main run):
+              robust          all four datasets                       A, B, C, GA x seeds 1-10   (main comparison)
+              specialist-<ds> one dataset alone (4 settings)          C x seeds 1-10
+              pooled          the four samples merged, one tree       C x seeds 1-10
+              lodo-<ds>       three datasets, <ds> held out (4)       C x seeds 1-10
+            -> 40 + 90 = 130 runs, each 5,000 evaluations (B: 80 generations + 1,000 Optuna trials, as before)
+            extension rules on every NSGA-II/Optuna run: balanced normal_weight, 95% bound FPR <= 1% per dataset;
+              A and GA keep the default tree and no FPR limit, as in the submitted study
+            pooled = fit samples and validation samples concatenated (80,000 / 200,000 rows), one FPR constraint on
+              the merged validation sample
+            same machine and 4 runs in parallel, as in the submitted study (time is an objective)
+Did:        src/experiments_netflow.py; results go to results/netflow/<setting>/<method>_seed<seed>.pkl
+Numbers:    tiny dry run (pop 10, 3 generations, seed 1, results/netflow_tiny/): all 13 setting/method runs finished,
+              each with 30 evaluations and a non-empty front; 2.3 min in total
+Next:       fix the analysis rules BEFORE any main result exists, then start the runs
+
+### Extension analysis rules, fixed BEFORE any main result exists (2026-11-30)
+Feasible run:  at least one final solution whose 95% FPR upper bound is <= 1% on EVERY dataset of its setting.
+Hypervolume:   robust B and C final fronts in (worst-case 1 - F1, features, mean ms); ONE min-max normalization
+               over all robust B and C fronts together; reference point 1.1 on each axis; empty front = 0.
+RQ1:           robust setting, C vs B hypervolume: Mann-Whitney U, one-sided (C > B), alpha 0.05; effect size
+               A12 = U / (10 x 10). One test, no correction.
+Convergence:   robust C hypervolume per generation (same normalization), mean +- 1 std over 10 runs; robust B's
+               final mean as a line; first generation where C's mean reaches it (x 50 = evaluations).
+Selection:     per run, from the validation front only: the knee (solutions with worst-case F1 >= 0.5, each
+               objective scaled to 0-1 over that front, smallest distance to the ideal corner) and the best-F1
+               solution. A: its own knee and best-F1 · GA: its single best.
+Refit:         each chosen detector is refit, per dataset it is tested on, on a 200,000-row sample of that dataset's
+               training part (stratified on the label, at least 50,000 benign rows or all there are, seed 0);
+               balanced normal_weight uses that sample's class ratio.
+Test set:      evaluated ONCE per chosen detector and dataset: F1 and FPR on the whole test part (duplicates kept);
+               time = median of 10 predictions of a fixed 100,000-row test sample (seed 0), one process, per
+               connection. The 95% bound of the test FPR is reported alongside.
+Success:       robust C knee: number of seeds (of 10) with test FPR <= 1% on each dataset (submitted study, single
+               dataset: C knee 2/10).
+RQ2:           price of robustness, per dataset: test F1 of the robust C knee vs the specialist C knee; median gap
+               over seeds and Mann-Whitney U two-sided; 4 tests, Holm correction, alpha 0.05.
+RQ3:           robust C knee vs pooled C knee: seeds whose knee has test FPR <= 1% on ALL four datasets (pooled knee
+               scored on each dataset's test part separately); Fisher's exact test, one-sided (robust > pooled),
+               alpha 0.05.
+RQ4:           transfer: the lodo-<ds> C knee, refit on <ds>'s refit sample, tested on <ds>'s test part; test F1 and
+               FPR reported next to the specialist-<ds> C knee. Descriptive only, no test; not part of the success
+               criterion.
+Did:        2026-11-30 12:46 started the 130 runs: 4 workers (src/run_netflow_worker.ps1 1..4) in the app's
+            Terminal panel, logs in results/netflow/worker<n>.log; first claims robust A, B, C, GA seed 1
+            restart after a crash: delete results/netflow/**/*.claim, then start the 4 workers again
+Did:        (while the runs go) src/analysis_netflow.py and src/final_eval_netflow.py, written from the fixed rules;
+            both dry-run on results/netflow_tiny (final_eval --dry: validation parts stand in for the test parts,
+            200,000-row subsample each); both ran end to end. These dry runs and the check below ran as a 5th
+            process next to the 4 workers for a few minutes (slightly noisier timing in the runs going then)
+Problems:   dry run, BoT-IoT: the tiny robust C knee had validation FPR 0.04% (bound 0.10%) during the search,
+            but after the pre-registered refit (200,000 rows) it had 27.3% FPR on the BoT validation sample
+            (refit on 20,000 rows with the search's sampling rule: 0.10%). The 95% bound is a property of the
+            tree that was validated; a refit is a different tree. Checked on validation data only, no test data
+Decisions:  AMENDMENT to the analysis rules (2026-11-30, before any main result and with no test data seen;
+            reason: the dry-run check above, on validation data): NO refit. The 'Refit' rule is replaced by:
+            every chosen detector is the exact tree validated during the search: trained on the 20,000-row fit
+            sample of each dataset it is tested on (pooled: the four fit samples merged, as in the search), same
+            settings, balanced weight from that sample, random_state 0. lodo-<ds>: the configuration trained on
+            <ds>'s fit sample (the same data as specialist-<ds>). Reason: the 95% FPR bound is a property of the
+            validated tree; a refit on other data is a different tree. Cost (limitation): trees learn from
+            20,000 rows per dataset, not 200,000. All other rules unchanged
+Numbers:    final_eval_netflow.py --dry on the tiny runs: rebuilt trees reproduce the search's validation F1
+              exactly (largest difference 0.00e+00, asserted in the script); tiny robust C knee on a 200,000-row
+              BoT validation subsample: FPR 0.0000 (was 0.2731 with the 200,000-row refit)
+Next:       wait for the 130 runs; then analysis_netflow.py, then final_eval_netflow.py once

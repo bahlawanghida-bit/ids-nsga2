@@ -1,0 +1,10 @@
+Test 1  F1 0.992456 direct 0.992456
+Test 2  NF-UNSW-NB15-v3   weight of a normal row   0.0558  total normal    1057.0  total attack    1057.0
+Test 2  NF-ToN-IoT-v3     weight of a normal row   0.6238  total normal    7683.0  total attack    7683.0
+Test 2  NF-BoT-IoT-v3     weight of a normal row   3.0000  total normal   15000.0  total attack   15000.0
+Test 2  NF-CICIDS2018-v3  weight of a normal row   0.1114  total normal    2005.0  total attack    2005.0
+Test 3  per dataset  F1 [0.9918, 0.856, 0.9231, 0.9617]  FPR [np.float64(0.0008), np.float64(0.1), np.float64(0.2757), np.float64(0.0047)]  bound [0.001, 0.1036, 0.2842, 0.0052]
+Timing  one 4-dataset evaluation, 47 features: 1.38 s  -> 5,000 evaluations ~ 115 min
+Timing  one 4-dataset evaluation, 8 features: 0.45 s  -> 5,000 evaluations ~ 37 min
+Tiny C  constraints per solution 5 | feasible solutions 5
+all checks passed
