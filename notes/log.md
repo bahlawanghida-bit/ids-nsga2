@@ -424,4 +424,15 @@ Problems:   dry run, BoT-IoT: the tiny robust C knee had validation FPR 0.04% (b
             but after the pre-registered refit (200,000 rows) it had 27.3% FPR on the BoT validation sample
             (refit on 20,000 rows with the search's sampling rule: 0.10%). The 95% bound is a property of the
             tree that was validated; a refit is a different tree. Checked on validation data only, no test data
-Next:       decide the refit rule (amendment or not) before any main result; then wait for the 130 runs
+Decisions:  AMENDMENT to the analysis rules (2026-11-30, before any main result and with no test data seen;
+            reason: the dry-run check above, on validation data): NO refit. The 'Refit' rule is replaced by:
+            every chosen detector is the exact tree validated during the search: trained on the 20,000-row fit
+            sample of each dataset it is tested on (pooled: the four fit samples merged, as in the search), same
+            settings, balanced weight from that sample, random_state 0. lodo-<ds>: the configuration trained on
+            <ds>'s fit sample (the same data as specialist-<ds>). Reason: the 95% FPR bound is a property of the
+            validated tree; a refit on other data is a different tree. Cost (limitation): trees learn from
+            20,000 rows per dataset, not 200,000. All other rules unchanged
+Numbers:    final_eval_netflow.py --dry on the tiny runs: rebuilt trees reproduce the search's validation F1
+              exactly (largest difference 0.00e+00, asserted in the script); tiny robust C knee on a 200,000-row
+              BoT validation subsample: FPR 0.0000 (was 0.2731 with the 200,000-row refit)
+Next:       wait for the 130 runs; then analysis_netflow.py, then final_eval_netflow.py once

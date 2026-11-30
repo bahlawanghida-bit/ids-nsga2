@@ -1,15 +1,19 @@
-"""Extension · step E.7 — choose detectors on validation only, refit each, evaluate it ONCE on the test parts.
-Follows the analysis rules fixed on 2026-11-30 (notes/log.md). Run it once, alone, after analysis_netflow.py.
+"""Extension · step E.7 — choose detectors on validation only, evaluate each ONCE on the test parts.
+Follows the analysis rules fixed on 2026-11-30 (notes/log.md), with the amendment of the same day: NO refit.
+Every detector is the exact tree that was validated during the search (same 20,000-row fit sample, same
+settings, random_state=0), so the 95% FPR bound found on validation applies to the tree that is tested.
+Run it once, alone, after analysis_netflow.py.
 
     python src/final_eval_netflow.py                    # the real, one-time test-set evaluation
     python src/final_eval_netflow.py --dry              # code check: the validation parts stand in for the test parts
     python src/final_eval_netflow.py --dry --results results/netflow_tiny --expect 1
 
-Which detector is tested where:
-  robust          one tree per dataset (same genes and settings), each refit on that dataset, tested on all four
-  specialist-<ds> refit on <ds>, tested on <ds>
-  pooled          ONE tree refit on the four refit samples merged, tested on each dataset's test part separately
-  lodo-<ds>       refit on the held-out <ds>, tested on <ds> (transfer, RQ4)
+Which detector is tested where (every tree trained on fit samples from data/prepared_netflow.pkl):
+  robust          one tree per dataset (same genes and settings) on that dataset's fit sample, tested on all four
+  specialist-<ds> the tree on <ds>'s fit sample, tested on <ds>
+  pooled          ONE tree on the four fit samples merged (as in the search), tested on each test part separately
+  lodo-<ds>       the configuration trained on the held-out <ds>'s fit sample (never seen in the search, same data
+                  as specialist-<ds>), tested on <ds> (transfer, RQ4)
 """
 import argparse
 import time
@@ -23,10 +27,10 @@ from sklearn.metrics import confusion_matrix, f1_score
 from scoring import RESULTS, load_netflow, fpr_upper
 from results_io import knee
 from analysis_netflow import load_all, EXPECTED
-from prepare_netflow import RAW, SPLITS, NAMES, clean, sample, take, TRAIN, VAL, TEST
+from prepare_netflow import RAW, SPLITS, NAMES, clean, take, VAL, TEST
 
 SHORT = {"NF-UNSW-NB15-v3": "unsw", "NF-ToN-IoT-v3": "ton", "NF-BoT-IoT-v3": "bot", "NF-CICIDS2018-v3": "cic"}
-N_REFIT, MIN_BENIGN_REFIT, N_TIME = 200_000, 50_000, 100_000
+N_TIME = 100_000
 
 
 def tested_on(setting):
@@ -36,7 +40,8 @@ def tested_on(setting):
 
 
 def tree_settings(x, ratio):
-    """Genes -> scikit-learn settings; balanced normal_weight uses the refit sample's attack / normal ratio."""
+    """Genes -> scikit-learn settings; balanced normal_weight uses the training sample's attack / normal ratio
+    (exactly as IDSProblem.settings during the search)."""
     if "max_depth" not in x:
         return {}                                                  # A and GA: default tree
     return dict(max_depth=int(x["max_depth"]), min_samples_leaf=int(x["min_leaf"]), criterion=str(x["criterion"]),
@@ -72,7 +77,8 @@ if __name__ == "__main__":
     out_dir.mkdir(parents=True, exist_ok=True)
     EVAL = VAL if args.dry else TEST                               # --dry: validation stands in for the test parts
 
-    feats = load_netflow()["features"]
+    prepared = load_netflow()
+    feats = prepared["features"]
     runs = load_all(args.results)
     for setting, methods in EXPECTED.items():
         for m in methods:
@@ -96,26 +102,43 @@ if __name__ == "__main__":
                                       "x": r["X"][i], "val_f1": 1 - F[i, 0], "val_fpr": float(r["fpr"][i])})
     print(f"{len(picks)} detectors chosen on validation")
 
-    # 2. Refit samples (200,000 rows of each training part, at least 50,000 benign, seed 0)
-    rng = np.random.default_rng(0)
-    refit, labels, parts = {}, {}, {}
+    # 2. The training data of the validated trees: each dataset's 20,000-row fit sample (pooled: all four merged,
+    #    in the runner's order). No refit.
+    fitset = {SHORT[n]: (ds["X_fit"], ds["y_fit"]) for n, ds in prepared["datasets"].items()}
+    valset = {SHORT[n]: (ds["X_val"], ds["y_val"]) for n, ds in prepared["datasets"].items()}
+    pooled_X = np.vstack([fitset[k][0] for k in fitset])
+    pooled_y = np.concatenate([fitset[k][1] for k in fitset])
+    labels, parts = {}, {}
     for name in NAMES:
-        path = RAW / f"{name}.parquet"
-        part = np.load(SPLITS / f"{name}.npy")
-        y = pq.read_table(path, columns=["Label"]).column(0).to_numpy()
-        idx = sample(np.flatnonzero(part == TRAIN), y, N_REFIT, MIN_BENIGN_REFIT, rng)
-        X = clean(take(path, feats, idx))[feats].to_numpy(dtype=np.float32)
-        refit[SHORT[name]] = (X, y[idx])
-        labels[name], parts[name] = y, part
-    pooled_X = np.vstack([refit[k][0] for k in SHORT.values()])
-    pooled_y = np.concatenate([refit[k][1] for k in SHORT.values()])
+        labels[name] = pq.read_table(RAW / f"{name}.parquet", columns=["Label"]).column(0).to_numpy()
+        parts[name] = np.load(SPLITS / f"{name}.npy")
 
     def fit(p, ds):
-        """The tree for pick p, as it is tested on dataset ds."""
+        """The tree for pick p, as it is tested on dataset ds: the tree the search validated."""
         on = [i for i in range(len(feats)) if p["x"][f"f{i}"]]
-        X, y = (pooled_X, pooled_y) if p["setting"] == "pooled" else refit[ds]
+        X, y = (pooled_X, pooled_y) if p["setting"] == "pooled" else fitset[ds]
         settings = tree_settings(p["x"], float(np.sum(y == 1) / np.sum(y == 0)))
         return on, settings, DecisionTreeClassifier(random_state=0, **settings).fit(X[:, on], y)
+
+    # Check: the rebuilt trees reproduce the validation F1 the search recorded (worst case over the datasets the
+    # search used; lodo excluded, its held-out dataset was not in the search)
+    worst = 0.0
+    for p in picks:
+        if p["setting"].startswith("lodo"):
+            continue
+        if p["setting"] == "pooled":
+            Xv = np.vstack([valset[k][0] for k in valset]); yv = np.concatenate([valset[k][1] for k in valset])
+            on, _, tree = fit(p, "unsw")                          # pooled: one tree, whatever the dataset
+            f1s = [f1_score(yv, tree.predict(Xv[:, on]), zero_division=0)]
+        else:
+            used = tested_on(p["setting"])
+            f1s = []
+            for k in used:
+                on, _, tree = fit(p, k)
+                f1s.append(f1_score(valset[k][1], tree.predict(valset[k][0][:, on]), zero_division=0))
+        worst = max(worst, abs(min(f1s) - p["val_f1"]))
+    print(f"rebuilt trees reproduce the search's validation F1: largest difference {worst:.2e}")
+    assert worst < 1e-9, "a rebuilt tree differs from the validated one"
 
     # 3. Evaluate once, dataset by dataset (only one test part in memory at a time)
     rows = []
