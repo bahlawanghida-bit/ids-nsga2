@@ -1,0 +1,34 @@
+
+=== NF-UNSW-NB15-v3: 2,365,424 rows, 47 features
+    duplicates removed from train + validation: 161,495 (8.5% of those parts)
+    train:   1,317,657 rows, attack share 0.0529, benign  1,248,008, 10 classes
+    valid:     413,182 rows, attack share 0.0545, benign    390,680, 10 classes
+    test:     473,090 rows, attack share 0.0540, benign    447,547, 10 classes
+    fit sample: 20,000 rows, benign 18,943, attack share 0.0529, 10 classes
+    val sample: 50,000 rows, benign 47,277, attack share 0.0545, 10 classes
+
+=== NF-ToN-IoT-v3: 27,520,260 rows, 47 features
+    duplicates removed from train + validation: 9,367,302 (42.5% of those parts)
+    train:  10,567,225 rows, attack share 0.3841, benign  6,507,905, 10 classes
+    valid:   2,081,676 rows, attack share 0.7087, benign    606,302, 10 classes
+    test:   5,504,057 rows, attack share 0.3898, benign  3,358,443, 10 classes
+    fit sample: 20,000 rows, benign 12,317, attack share 0.3841, 10 classes
+    val sample: 50,000 rows, benign 20,000, attack share 0.6000, 10 classes
+
+=== NF-BoT-IoT-v3: 16,933,808 rows, 47 features
+    duplicates removed from train + validation: 208,579 (1.5% of those parts)
+    train:   9,993,440 rows, attack share 0.9971, benign     28,972, 5 classes
+    valid:   3,345,026 rows, attack share 0.9977, benign      7,837, 5 classes
+    test:   3,386,763 rows, attack share 0.9969, benign     10,398, 5 classes
+    fit sample: 20,000 rows, benign 5,000, attack share 0.7500, 4 classes
+    val sample: 50,000 rows, benign 7,837, attack share 0.8433, 5 classes
+
+=== NF-CICIDS2018-v3: 20,115,529 rows, 47 features
+    duplicates removed from train + validation: 2,075,392 (12.9% of those parts)
+    train:  10,641,141 rows, attack share 0.1002, benign  9,574,618, 14 classes
+    valid:   3,375,886 rows, attack share 0.1032, benign  3,027,619, 12 classes
+    test:   4,023,110 rows, attack share 0.1293, benign  3,502,926, 15 classes
+    fit sample: 20,000 rows, benign 17,995, attack share 0.1003, 12 classes
+    val sample: 50,000 rows, benign 44,842, attack share 0.1032, 11 classes
+
+saved D:\Documents\Ms-Degree\MASTERS\AI-Research\ids-nsga2-multidataset\data\prepared_netflow.pkl (110 MB) and D:\Documents\Ms-Degree\MASTERS\AI-Research\ids-nsga2-multidataset\data\splits_netflow/<name>.npy

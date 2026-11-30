@@ -306,3 +306,42 @@ Decisions:  AMENDMENT to the pre-registered split (made after the health checks,
             split by time, so the FPR constraint still sees temporal drift; expected BoT-IoT benign rows ~10,400
             in validation and in test. Limitation to report: attacks are not a fully 'future' test
 Next:       decide: inf/NaN handling, duplicates, TTL; then the prepare step
+
+---
+
+## 2026-11-30 · Extension: data decisions and prepare step (step E.3)
+Decisions:  (all made before any model was trained)
+            bad values: inf / NaN in SRC_TO_DST_SECOND_BYTES and DST_TO_SRC_SECOND_BYTES -> -1 (zero-duration
+              marker; -1 never occurs naturally, so a tree can still split on it)
+            duplicates: removed from train + validation on 47 features + label, keeping the earliest (train before
+              validation, then by start time), so no validation row repeats a train row; test untouched
+              (same rule as Day 2 Decision 1)
+            drop MIN_TTL and MAX_TTL (UNSW single-column balanced accuracy 0.999: testbed artifact)
+            -> 47 feature genes: 53 minus 2 IPs, 2 timestamps, 2 TTL
+            no scaling: features stay in raw units, because the pooled method trains one tree on all datasets and
+              a per-dataset scaler would give the same raw value different meanings; trees do not need scaling
+            samples per dataset (seed 0): fit 20,000 rows from train, validation 50,000 rows from validation,
+              stratified on the label with at least 5,000 / 20,000 benign rows (or all there are)
+            test rows are not stored in the prepared file: data/splits_netflow/<name>.npy marks every row
+              (0 train, 1 validation, 2 test, -1 removed duplicate) and only final_eval reads test rows
+Did:        src/prepare_netflow.py -> data/prepared_netflow.pkl (110 MB) and data/splits_netflow/<name>.npy;
+            full output in results/prepare_netflow.txt
+Numbers:    duplicates removed from train + validation: UNSW 161,495 (8.5%) · ToN 9,367,302 (42.5%) ·
+              BoT 208,579 (1.5%) · CIC 2,075,392 (12.9%)
+            rows (attack share, benign) after cleaning:
+              UNSW train 1,317,657 (0.0529, 1,248,008) · valid 413,182 (0.0545, 390,680) · test 473,090 (0.0540)
+              ToN  train 10,567,225 (0.3841, 6,507,905) · valid 2,081,676 (0.7087, 606,302) · test 5,504,057 (0.3898)
+              BoT  train 9,993,440 (0.9971, 28,972) · valid 3,345,026 (0.9977, 7,837) · test 3,386,763 (0.9969, 10,398)
+              CIC  train 10,641,141 (0.1002, 9,574,618) · valid 3,375,886 (0.1032, 3,027,619) · test 4,023,110 (0.1293)
+            samples (rows, benign, attack share): fit UNSW 20,000 / 18,943 / 0.0529 · ToN 20,000 / 12,317 / 0.3841 ·
+              BoT 20,000 / 5,000 / 0.7500 · CIC 20,000 / 17,995 / 0.1003
+              val UNSW 50,000 / 47,277 / 0.0545 · ToN 50,000 / 20,000 / 0.6000 · BoT 50,000 / 7,837 / 0.8433 ·
+              CIC 50,000 / 44,842 / 0.1032
+            the benign minimum changed the class mix of BoT (fit and val) and ToN (val: natural benign share 29%
+              after dedup, raised to 40%); UNSW and CIC samples keep their natural mix
+Problems:   CIC-IDS2018: every train/validation row of DoS_attacks-SlowHTTPTest (84,440) and every validation row
+            of FTP-BruteForce was removed as a duplicate: the two classes produce identical flows (a known CIC-2018
+            labelling issue), so the pattern stays in train under the other name; same binary label, so binary
+            detection is unaffected. Brute_Force_-XSS keeps 1 train row. BoT-IoT validation keeps 7,837 benign rows
+            (2,600 were duplicates of train rows): enough for the 95% bound (e.g. 0.7% measured -> ~0.9% bound)
+Next:       adapt scoring/problem to several datasets (worst-case F1, FPR bound per dataset); time one evaluation
