@@ -385,3 +385,32 @@ Did:        src/experiments_netflow.py; results go to results/netflow/<setting>/
 Numbers:    tiny dry run (pop 10, 3 generations, seed 1, results/netflow_tiny/): all 13 setting/method runs finished,
               each with 30 evaluations and a non-empty front; 2.3 min in total
 Next:       fix the analysis rules BEFORE any main result exists, then start the runs
+
+### Extension analysis rules, fixed BEFORE any main result exists (2026-11-30)
+Feasible run:  at least one final solution whose 95% FPR upper bound is <= 1% on EVERY dataset of its setting.
+Hypervolume:   robust B and C final fronts in (worst-case 1 - F1, features, mean ms); ONE min-max normalization
+               over all robust B and C fronts together; reference point 1.1 on each axis; empty front = 0.
+RQ1:           robust setting, C vs B hypervolume: Mann-Whitney U, one-sided (C > B), alpha 0.05; effect size
+               A12 = U / (10 x 10). One test, no correction.
+Convergence:   robust C hypervolume per generation (same normalization), mean +- 1 std over 10 runs; robust B's
+               final mean as a line; first generation where C's mean reaches it (x 50 = evaluations).
+Selection:     per run, from the validation front only: the knee (solutions with worst-case F1 >= 0.5, each
+               objective scaled to 0-1 over that front, smallest distance to the ideal corner) and the best-F1
+               solution. A: its own knee and best-F1 · GA: its single best.
+Refit:         each chosen detector is refit, per dataset it is tested on, on a 200,000-row sample of that dataset's
+               training part (stratified on the label, at least 50,000 benign rows or all there are, seed 0);
+               balanced normal_weight uses that sample's class ratio.
+Test set:      evaluated ONCE per chosen detector and dataset: F1 and FPR on the whole test part (duplicates kept);
+               time = median of 10 predictions of a fixed 100,000-row test sample (seed 0), one process, per
+               connection. The 95% bound of the test FPR is reported alongside.
+Success:       robust C knee: number of seeds (of 10) with test FPR <= 1% on each dataset (submitted study, single
+               dataset: C knee 2/10).
+RQ2:           price of robustness, per dataset: test F1 of the robust C knee vs the specialist C knee; median gap
+               over seeds and Mann-Whitney U two-sided; 4 tests, Holm correction, alpha 0.05.
+RQ3:           robust C knee vs pooled C knee: seeds whose knee has test FPR <= 1% on ALL four datasets (pooled knee
+               scored on each dataset's test part separately); Fisher's exact test, one-sided (robust > pooled),
+               alpha 0.05.
+RQ4:           transfer: the lodo-<ds> C knee, refit on <ds>'s refit sample, tested on <ds>'s test part; test F1 and
+               FPR reported next to the specialist-<ds> C knee. Descriptive only, no test; not part of the success
+               criterion.
+Next:       start the 130 runs (4 in parallel)
