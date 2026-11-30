@@ -413,4 +413,7 @@ RQ3:           robust C knee vs pooled C knee: seeds whose knee has test FPR <= 
 RQ4:           transfer: the lodo-<ds> C knee, refit on <ds>'s refit sample, tested on <ds>'s test part; test F1 and
                FPR reported next to the specialist-<ds> C knee. Descriptive only, no test; not part of the success
                criterion.
-Next:       start the 130 runs (4 in parallel)
+Did:        2026-11-30 12:46 started the 130 runs: 4 workers (src/run_netflow_worker.ps1 1..4) in the app's
+            Terminal panel, logs in results/netflow/worker<n>.log; first claims robust A, B, C, GA seed 1
+            restart after a crash: delete results/netflow/**/*.claim, then start the 4 workers again
+Next:       when all 130 runs exist: analysis (robust hypervolume, RQ1), then the one-time test evaluation
